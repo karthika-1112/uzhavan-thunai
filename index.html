@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uzhavan Thunai – AI Smart Agriculture Assistant</title>
+<style>
+:root{--bg:#f3f1e4;--card:#fffdf5;--tx:#1d2b1a;--mu:#5d6a55;--pr:#2f6b2f;--on:#fff;--soft:#e2ecd2;--bd:#cfd8bb;--wa:#a35a00;--bad:#a8321f}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1a0f;--card:#172417;--tx:#e6f0dc;--mu:#a3b597;--pr:#8fd47a;--on:#0f1a0f;--soft:#223622;--bd:#2d432d;--wa:#f0b04a;--bad:#ff8f7a}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--tx);font:16px/1.5 Georgia,"Noto Serif Tamil","Latha",serif;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+header{padding:18px 16px 8px;max-width:640px;margin:0 auto}
+h1{font-size:26px;line-height:1.15;margin:0 0 4px;letter-spacing:-.01em}
+.sub{color:var(--mu);font-size:14px;margin:0}
+.sdg{display:inline-block;margin-top:8px;background:var(--pr);color:var(--on);font:600 13px system-ui,sans-serif;padding:3px 10px;border-radius:4px}
+nav{display:flex;gap:6px;max-width:640px;margin:10px auto 0;padding:0 16px;overflow-x:auto}
+nav button{flex:1;min-width:max-content;font:600 14px system-ui,sans-serif;padding:10px 12px;border:1.5px solid var(--bd);background:var(--card);color:var(--tx);border-radius:6px}
+nav button[aria-selected=true]{background:var(--pr);color:var(--on);border-color:var(--pr)}
+main{max-width:640px;margin:0 auto;padding:12px 16px 40px}
+section{display:none}section.on{display:block}
+.box{background:var(--card);border:1.5px solid var(--bd);border-radius:8px;padding:14px;margin-bottom:12px}
+label{display:block;font:600 14px system-ui,sans-serif;margin:10px 0 4px}
+input,select,textarea{width:100%;font:16px system-ui,sans-serif;padding:10px;border:1.5px solid var(--bd);border-radius:6px;background:var(--bg);color:var(--tx)}
+button.go{font:600 16px system-ui,sans-serif;background:var(--pr);color:var(--on);border:0;border-radius:6px;padding:12px 16px;margin-top:12px;width:100%}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--wa);outline-offset:2px}
+#log{min-height:220px;max-height:50vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.m{padding:9px 12px;border-radius:8px;max-width:88%;white-space:pre-wrap}
+.u{align-self:flex-end;background:var(--pr);color:var(--on)}
+.b{align-self:flex-start;background:var(--soft)}
+.tag{font:12px system-ui,sans-serif;color:var(--mu);margin-top:4px}
+.row{display:flex;gap:8px;margin-top:10px}.row input{flex:1}.row button{padding:0 14px;font:600 15px system-ui,sans-serif;border:0;border-radius:6px;background:var(--pr);color:var(--on)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chips button{font:13px system-ui,sans-serif;padding:6px 10px;border:1.5px solid var(--bd);background:var(--bg);color:var(--tx);border-radius:99px}
+.bar{height:14px;border-radius:3px;display:flex;overflow:hidden;margin:8px 0;background:var(--soft)}
+.bar i{display:block;height:100%}
+canvas{max-width:100%;border-radius:6px;display:none;margin-top:10px}
+.big{font-size:30px;font-weight:700;margin:2px 0}
+.mu{color:var(--mu);font:13px system-ui,sans-serif}
+li{margin:4px 0}
+footer{max-width:640px;margin:0 auto;padding:0 16px 24px;color:var(--mu);font:12px system-ui,sans-serif}
+#lang{display:flex;gap:6px;margin-top:10px}#lang button{font:600 14px system-ui,sans-serif;padding:6px 16px;border:1.5px solid var(--bd);background:var(--card);color:var(--tx);border-radius:6px}#lang button[aria-pressed=true]{background:var(--pr);color:var(--on);border-color:var(--pr)}
+</style>
+</head>
+<body>
+<header>
+<h1>Uzhavan Thunai</h1>
+<p class="sub">Scan a leaf, name the disease, get advice, and see the yield at stake.</p>
+<span class="sdg">SDG 2 · Zero Hunger</span>
+<div id="lang" role="group" aria-label="Language"><button data-l="ta" aria-pressed="true">தமிழ்</button><button data-l="en" aria-pressed="false">English</button><button data-l="ml" aria-pressed="false">മലയാളം</button><button data-l="te" aria-pressed="false">తెలుగు</button></div>
+</header>
+<nav role="tablist" id="tabs">
+<button role="tab" aria-selected="true" data-t="chat">Ask</button>
+<button role="tab" aria-selected="false" data-t="scan">Leaf scan</button>
+<button role="tab" aria-selected="false" data-t="yield">Yield</button>
+<button role="tab" aria-selected="false" data-t="crop">Crop pick</button>
+</nav>
+<main>
+
+<section id="chat" class="on">
+<div class="box">
+<div id="log" aria-live="polite"></div>
+<div class="chips" id="chips"></div>
+<button class="go" id="mic">Tap and speak</button>
+<div class="row" style="align-items:center"><label style="margin:0;display:flex;align-items:center;gap:6px;font:14px system-ui,sans-serif"><input type="checkbox" id="sp" checked style="width:auto"> Speak replies</label></div>
+<div id="vstat" class="mu" aria-live="polite" style="margin-top:6px"></div>
+<div class="row"><input id="q" placeholder="Or type your question" aria-label="Your question"><button id="send">Send</button></div>
+</div>
+</section>
+
+<section id="scan">
+<div class="box">
+<label for="sc">Which crop is this leaf from?</label>
+<select id="sc"><option value="paddy">Paddy</option><option value="tomato">Tomato</option><option value="banana">Banana</option><option value="maize">Maize</option><option value="groundnut">Groundnut</option></select>
+<label for="img">Take or choose a photo of one leaf</label>
+<input type="file" id="img" accept="image/*">
+<canvas id="cv" width="160" height="160"></canvas>
+<div id="scanOut" class="mu" style="margin-top:10px">Use a close photo with the leaf filling the frame, ideally on a plain light background.</div>
+<button class="go" id="toChat" style="display:none">Get treatment advice in chat</button>
+</div>
+<p class="mu">Computer vision demo: the photo is read pixel by pixel. Green, yellow, brown and orange leaf areas are measured, spots are counted and sized, and the pattern is matched to common diseases of the chosen crop. This is a colour-rule demo, not a clinically validated diagnosis; a trained CNN and field testing are future improvements.</p>
+</section>
+
+<section id="yield">
+<div class="box">
+<label for="yc">Crop</label>
+<select id="yc"><option value="paddy">Paddy</option><option value="tomato">Tomato</option><option value="banana">Banana</option><option value="maize">Maize</option><option value="groundnut">Groundnut</option></select>
+<label for="ys">Soil</label>
+<select id="ys"><option value="loam">Loamy</option><option value="clay">Clay</option><option value="sandy">Sandy</option><option value="red">Red soil</option></select>
+<label for="yr">Rainfall in the season (mm)</label>
+<input id="yr" type="number" inputmode="numeric" value="900" min="0">
+<label for="yf">Fertilizer use</label>
+<select id="yf"><option value="0.85">Low</option><option value="1" selected>Balanced</option><option value="1.08">High, as per soil test</option></select>
+<label for="ya">Area (acres)</label>
+<input id="ya" type="number" inputmode="decimal" value="2" min="0.1" step="0.1">
+<button class="go" id="ycalc">Predict yield</button>
+</div>
+<div class="box" id="yout" style="display:none"></div>
+<p class="mu">Regression-style demo model with sample coefficients. Real use needs local training data.</p>
+</section>
+
+<section id="crop">
+<div class="box">
+<label for="cs">Season</label>
+<select id="cs"><option value="kharif">Kharif (Jun to Oct)</option><option value="rabi">Rabi (Nov to Feb)</option><option value="summer">Summer (Mar to May)</option></select>
+<label for="cso">Soil</label>
+<select id="cso"><option value="loam">Loamy</option><option value="clay">Clay</option><option value="sandy">Sandy</option><option value="red">Red soil</option></select>
+<label for="cw">Water available</label>
+<select id="cw"><option value="high">High (canal or borewell)</option><option value="mid">Medium</option><option value="low">Low (rain only)</option></select>
+<button class="go" id="ccalc">Suggest crops</button>
+</div>
+<div class="box" id="cout" style="display:none"></div>
+</section>
+
+</main>
+<footer>Advice is general guidance for learning and demo use. Confirm doses and treatments with your local agriculture officer. No payments or personal money data are handled.</footer>
+
+<script>
+const $=id=>document.getElementById(id);
+document.querySelectorAll("#tabs button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("#tabs button").forEach(x=>x.setAttribute("aria-selected",x===b));
+  document.querySelectorAll("section").forEach(s=>s.classList.toggle("on",s.id===b.dataset.t));
+});
+
+/* ---- NLP chatbot: language detection, entity extraction, intent rules ---- */
+const CROPS=[["Paddy",/paddy|rice|நெல்|\bnel|നെല്ല്|വരി/],["Tomato",/tomato|தக்காளி|thakkali|thakali|തക്കാളി|టమాటా/],["Banana",/banana|வாழை|vazhai|വാഴ|అరటి/],["Maize",/maize|corn|மக்காச்சோளம்|ചോളം|మొక్కజొన్న/],["Groundnut",/groundnut|peanut|நிலக்கடலை|നിലക്കടല|వేరుశెనగ/]];
+const SYMP=[["yellow spots / yellowing",/yellow|மஞ்சள்|manjal|മഞ്ഞ|పసుపు/],["brown spots",/brown|பழுப்பு|pazhup|തവിട്ട്|గోధుమ/],["blight",/blight|கருகல்|കരിച്ചിൽ|ఎండు తెగులు/],["pests",/pest|insect|worm|பூச்சி|புழு|poochi|കീടം|పురుగు/]];
+const KB=[
+{r:/yellow|மஞ்சள்|manjal|മഞ്ഞ|పసుపు/,en:"Yellow leaves usually mean nitrogen shortage or a fungal or viral problem. Check soil moisture, apply urea as per soil test, and show a leaf to the agriculture officer if spots spread.",ta:"இலை மஞ்சளாவது பெரும்பாலும் நைட்ரஜன் குறைபாடு அல்லது நோயால் ஏற்படும். மண் ஈரத்தைப் பாருங்கள், மண் பரிசோதனைப்படி யூரியா இடுங்கள். புள்ளிகள் பரவினால் வேளாண் அலுவலரிடம் இலையைக் காட்டுங்கள்."},
+{r:/brown|blight|பழுப்பு|கருகல்|pazhup|തവിട്ട്|గోధుమ/,en:"Brown spots can be brown spot disease in paddy or early blight in tomato. Remove affected leaves, avoid wetting leaves late in the day, give balanced nutrients with potash, and use a recommended fungicide at the label dose.",ta:"பழுப்பு புள்ளிகள் நெல்லில் பழுப்புப்புள்ளி நோய் அல்லது தக்காளியில் இலைக்கருகல் ஆக இருக்கலாம். பாதித்த இலைகளை அகற்றுங்கள், பொட்டாஷ் உள்ளிட்ட சமச்சீர் உரமிடுங்கள், பரிந்துரைக்கப்பட்ட பூஞ்சைக்கொல்லியை லேபிள் அளவில் பயன்படுத்துங்கள்."},
+{r:/fertili|urea|உரம்|யூரியா|\buram|വളം|ఎరువు/,en:"Fertilize based on a soil test. For paddy, nitrogen is usually split across planting, tillering and panicle stages. Do not over-apply.",ta:"மண் பரிசோதனைப்படி உரமிடுங்கள். நெல்லுக்கு நைட்ரஜனை நடவு, தூர்கட்டும் பருவம், கதிர் பருவம் எனப் பிரித்து இடுவது வழக்கம். அதிகமாக இடாதீர்கள்."},
+{r:/pest|insect|worm|பூச்சி|புழு|poochi|കീടം|കീടങ്ങൾ|పురుగు|పురుగులు/,en:"For sucking pests, start with neem oil (about 5 ml per litre of water), set yellow sticky traps, and spray in the evening.",ta:"சாறு உறிஞ்சும் பூச்சிகளுக்கு வேப்பெண்ணெய் (லிட்டருக்கு சுமார் 5 மி.லி) தெளியுங்கள், மஞ்சள் ஒட்டுப்பொறி வையுங்கள், மாலையில் தெளியுங்கள்."},
+{r:/rain|weather|forecast|மழை|வானிலை|mazhai|മഴ|వర్షం|వాతావరణం/,en:"Check the latest forecast on the IMD website or the Mausam app. If heavy rain is expected, delay spraying and fertilizer and keep drainage open.",ta:"IMD இணையதளம் அல்லது Mausam ஆப்பில் முன்னறிவிப்பைப் பாருங்கள். கனமழை எதிர்பார்த்தால் மருந்து, உரம் இடுவதைத் தள்ளிப் போடுங்கள், வடிகால் திறந்து வையுங்கள்."},
+{r:/water|irrigat|நீர்|பாசன|தண்ணீர்|thanni|വെള്ളം|ജലസേചനം|నీరు|నీటిపారుదల/,en:"Irrigate early morning or evening. Drip irrigation, or alternate wetting and drying for paddy, saves water.",ta:"காலை அல்லது மாலையில் பாசனம் செய்யுங்கள். சொட்டுநீர் அல்லது நெல்லுக்கு மாற்று ஈர-உலர் முறை நீரைச் சேமிக்கும்."},
+{r:/scheme|insurance|subsid|திட்டம்|காப்பீடு|പദ്ധതി|ഇൻഷുറൻസ്|పథకం|బీమా/,en:"Ask your agriculture office about PM-KISAN, PMFBY crop insurance and the Tamil Nadu Uzhavan app, and check your eligibility.",ta:"PM-KISAN, PMFBY பயிர்க் காப்பீடு, தமிழ்நாடு உழவன் செயலி பற்றி வேளாண் அலுவலகத்தில் கேளுங்கள். உங்கள் தகுதியை உறுதிசெய்யுங்கள்."},
+{r:/price|mandi|market|sell|விலை|சந்தை|വില|വിപണി|ధర|మార్కెట్/,en:"Check current prices on Agmarknet or eNAM before selling, and compare nearby mandis.",ta:"விற்கும் முன் Agmarknet அல்லது eNAM-ல் இன்றைய விலையைப் பாருங்கள், அருகிலுள்ள மண்டிகளை ஒப்பிடுங்கள்."},
+{r:/spot|disease|புள்ளி|நோய்|pulli|പുള്ളി|രോഗം|మచ్చ|వ్యాధి/,en:"For spots on leaves, open the Leaf scan tab, choose your crop and add a photo. I will name the likely disease and suggest treatment.",ta:"இலையில் புள்ளி இருந்தால் Leaf scan பகுதியில் பயிரைத் தேர்ந்தெடுத்து படம் சேருங்கள். நோயின் பெயரையும் சிகிச்சையும் சொல்கிறேன்."},
+{r:/wilt|drying|dry|வாடு|காய்ந்/,en:"Wilting can come from too little or too much water, root damage or heat. Check soil moisture, dig a little to look at the roots, and irrigate in the evening.",ta:"வாடுவது நீர் குறைவு அல்லது அதிகம், வேர் பாதிப்பு அல்லது வெப்பத்தால் ஏற்படும். மண் ஈரத்தைப் பாருங்கள், வேரைச் சற்று தோண்டிப் பாருங்கள், மாலையில் நீர் பாய்ச்சுங்கள்."},
+{r:/hello|hi\b|hey|வணக்கம்|നമസ്കാരം|నమస్కారం/,en:"Hello! Tell me your crop and the problem you see.",ta:"வணக்கம்! உங்கள் பயிர் மற்றும் பிரச்சனையைச் சொல்லுங்கள்."}];
+function answer(q){
+  const s=q.toLowerCase(),ta=L();
+  const crop=(CROPS.find(c=>c[1].test(s))||[])[0],sym=(SYMP.find(c=>c[1].test(s))||[])[0];
+  if(last&&/treat|spray|medicine|disease|result|scan|மருந்து|நோய்|சிகிச்சை|ചികിത്സ|മരുന്ന്|వ్యాధి|చికిత్స|మందు/.test(s))return {text:localizedAnswer(ADV[last.grp].en,ADV[last.grp].ta),tag:T("Detected: Crop = ","கண்டறிந்தது: பயிர் = ")+cn(last.crop)+T(", Condition = ",", நிலை = ")+dn(last.name)};
+  const tag=(crop||sym)?T("Detected: ","கண்டறிந்தது: ")+(crop?T("Crop = ","பயிர் = ")+tr(crop):"")+(crop&&sym?", ":"")+(sym?T("Symptom = ","அறிகுறி = ")+tr(sym):""):"";
+  const hit=KB.find(e=>e.r.test(s));
+  const text=hit?(ta?hit.ta:hit.en):(ta?"மன்னிக்கவும், புரியவில்லை. பயிர், நோய், உரம், பூச்சி, நீர் அல்லது திட்டங்கள் பற்றி கேளுங்கள்.":"I did not understand that. Ask about a crop, disease, fertilizer, pests, water, prices or schemes.");
+  return {text,tag};
+}
+function add(cls,t,tag){const d=document.createElement("div");d.className="m "+cls;d.textContent=t;if(tag){const g=document.createElement("div");g.className="tag";g.textContent=tag;d.appendChild(g)}$("log").appendChild(d);$("log").scrollTop=1e6}
+function say(t){
+  if(!$("sp").checked||!window.speechSynthesis)return;
+  try{
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(t);u.lang=({ta:"ta-IN",en:"en-IN",ml:"ml-IN",te:"te-IN"})[LANG];
+    const vs=speechSynthesis.getVoices(),v=vs.find(v=>v.lang.replace("_","-").toLowerCase().startsWith(LANG));
+    if(v)u.voice=v;
+    if(L()&&vs.length&&!v)$("vstat").textContent="இந்த போனில் தமிழ் குரல் இல்லை. Settings → Text-to-speech → Google → Install voice data → Tamil.";
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+function send(){const v=$("q").value.trim();if(!v)return;add("u",v);const a=answer(v);add("b",a.text,a.tag);say(a.text);$("q").value=""}
+$("send").onclick=send;$("q").onkeydown=e=>{if(e.key==="Enter")send()};
+const CH={en:["My banana leaf has yellow spots","Which fertilizer for paddy?","How to control pests?","Crop insurance scheme","Will it rain soon?"],
+ta:["என் வாழை இலையில் மஞ்சள் புள்ளி","நெல்லுக்கு உரம் எப்போது?","பூச்சியை எப்படி கட்டுப்படுத்துவது?","பயிர் காப்பீட்டுத் திட்டம்","மழை வருமா?"]};
+function chips(){$("chips").innerHTML="";CH[LANG].forEach(t=>{const b=document.createElement("button");b.textContent=t;b.onclick=()=>{$("q").value=t;send()};$("chips").appendChild(b)})}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function micNote(){
+  $("vstat").textContent=!SR?T("Voice input is not available in this browser. Open in Chrome, or type.","இந்த ப்ரவுசரில் குரல் வசதி இல்லை. Chrome-ல் திறக்கவும், அல்லது தட்டச்சு செய்யவும்."):
+  location.protocol==="file:"?T("Voice works reliably only on the https link (GitHub Pages). If this file is opened directly the microphone may be blocked; type instead.","குரல் வசதி https லிங்கில் (GitHub Pages) மட்டுமே நம்பகமாக வேலை செய்யும். ஃபைலாக திறந்திருந்தால் மைக் தடுக்கப்படலாம்; அப்போது தட்டச்சு செய்யுங்கள்."):"";
+}
+if(!SR)$("mic").disabled=true;
+else $("mic").onclick=()=>{
+  const r=new SR();r.lang=({ta:"ta-IN",en:"en-IN",ml:"ml-IN",te:"te-IN"})[LANG];r.interimResults=false;r.maxAlternatives=1;
+  $("vstat").textContent=T("Listening… speak now","கேட்கிறேன்… பேசுங்கள்");
+  r.onresult=e=>{const t=e.results[0][0].transcript;$("q").value=t;$("vstat").textContent=T("Heard: ","கேட்டது: ")+t;send()};
+  r.onerror=e=>{const blocked=T("Microphone is blocked. In Chrome tap the icon next to the address, then Permissions → Microphone → Allow. If you opened this as a file, use the GitHub Pages link.","மைக் தடுக்கப்பட்டுள்ளது. Chrome-ல் முகவரிக்கு அருகிலுள்ள ஐகானைத் தொட்டு Permissions → Microphone → Allow செய்யுங்கள். ஃபைலாக திறந்திருந்தால் GitHub Pages லிங்கில் திறக்கவும்.");
+    const m={"not-allowed":blocked,"service-not-allowed":blocked,"network":T("Voice recognition needs internet.","குரல் அடையாளத்துக்கு இணையம் தேவை."),"no-speech":T("Did not hear anything. Speak closer to the phone and tap again.","குரல் கேட்கவில்லை. போனுக்கு அருகில் பேசி மீண்டும் தொடுங்கள்.")};
+    $("vstat").textContent=m[e.error]||T("Could not understand. Tap again.","குரல் புரியவில்லை. மீண்டும் தொடுங்கள்.")};
+  r.onend=()=>{if($("vstat").textContent.startsWith(T("Listening","கேட்கிறேன்")))$("vstat").textContent=T("Did not catch that. Tap and try again.","கேட்கவில்லை. மீண்டும் தொடுங்கள்.")};
+  try{r.start()}catch(e){}
+};
+
+/* ---- Computer vision: spot analysis and disease matching ---- */
+const DIS={
+paddy:{small:["Brown spot","Bipolaris oryzae","spot"],large:["Leaf blast","Magnaporthe oryzae","blast"],rust:["Brown spot (advanced)","Bipolaris oryzae","spot"]},
+tomato:{small:["Septoria leaf spot","Septoria lycopersici","spot"],large:["Early blight","Alternaria solani","blight"],rust:["Early blight","Alternaria solani","blight"]},
+banana:{small:["Sigatoka leaf spot","Mycosphaerella sp.","sigatoka"],large:["Sigatoka leaf spot","Mycosphaerella sp.","sigatoka"],rust:["Sigatoka leaf spot","Mycosphaerella sp.","sigatoka"]},
+maize:{small:["Southern leaf blight","Bipolaris maydis","blight"],large:["Northern leaf blight","Exserohilum turcicum","blight"],rust:["Common rust","Puccinia sorghi","rust"]},
+groundnut:{small:["Tikka leaf spot","Cercospora sp.","spot"],large:["Tikka leaf spot","Cercospora sp.","spot"],rust:["Groundnut rust","Puccinia arachidis","rust"]}};
+const ADV={
+spot:{en:"Remove badly affected leaves, keep the field clean, give balanced nutrition with potash, and avoid watering late in the evening. If it spreads, a protectant fungicide such as mancozeb can be used at the label dose. Confirm with your agriculture officer.",ta:"மிகவும் பாதித்த இலைகளை அகற்றுங்கள், வயலைச் சுத்தமாக வையுங்கள், பொட்டாஷ் உள்ளிட்ட சமச்சீர் உரமிடுங்கள், மாலை தாமதமாக நீர் பாய்ச்சாதீர்கள். பரவினால் மேன்கோசெப் போன்ற பூஞ்சைக்கொல்லியை லேபிள் அளவில் பயன்படுத்தலாம். வேளாண் அலுவலரிடம் உறுதிசெய்யுங்கள்."},
+blast:{en:"Avoid excess nitrogen, drain stagnant water, and use resistant varieties next season. Ask the agriculture officer for a recommended fungicide such as tricyclazole at the label dose.",ta:"அதிக நைட்ரஜன் தவிர்க்கவும், தேங்கிய நீரை வடிக்கவும், அடுத்த பருவத்தில் எதிர்ப்புத்திறன் ரகங்களைப் பயிரிடவும். டிரைசைக்ளசோல் போன்ற பூஞ்சைக்கொல்லி பற்றி வேளாண் அலுவலரிடம் கேளுங்கள்."},
+blight:{en:"Remove infected leaves, rotate crops, mulch to stop soil splash, and spray a recommended fungicide such as mancozeb at the label dose.",ta:"பாதித்த இலைகளை அகற்றுங்கள், பயிர் சுழற்சி செய்யுங்கள், மண் தெறிப்பைத் தடுக்க மூடாக்கு இடுங்கள், மேன்கோசெப் போன்ற பரிந்துரைக்கப்பட்ட பூஞ்சைக்கொல்லியை லேபிள் அளவில் தெளியுங்கள்."},
+sigatoka:{en:"Cut and destroy badly spotted leaves, improve drainage and plant spacing, and use a fungicide recommended by the agriculture officer.",ta:"அதிகம் புள்ளி விழுந்த இலைகளை வெட்டி அழியுங்கள், வடிகால் மற்றும் இடைவெளியை மேம்படுத்துங்கள், வேளாண் அலுவலர் பரிந்துரைக்கும் பூஞ்சைக்கொல்லியைப் பயன்படுத்துங்கள்."},
+rust:{en:"Remove infected leaves, avoid dense planting, spray a recommended fungicide at the label dose, and choose rust-tolerant varieties next season.",ta:"பாதித்த இலைகளை அகற்றுங்கள், நெருக்கமாக நடாதீர்கள், பரிந்துரைக்கப்பட்ட பூஞ்சைக்கொல்லியை லேபிள் அளவில் தெளியுங்கள், அடுத்த பருவத்தில் துரு எதிர்ப்பு ரகங்களைத் தேர்வு செய்யுங்கள்."},
+def:{en:"The yellowing is spread across the leaf, which points to nitrogen shortage rather than a spotting disease. Get a soil test, add nitrogen in split doses, and check drainage and pests.",ta:"மஞ்சள் நிறம் இலை முழுவதும் பரவியிருப்பதால் இது புள்ளி நோயை விட நைட்ரஜன் குறைபாடாக இருக்கலாம். மண் பரிசோதனை செய்து, நைட்ரஜனை பிரித்து இடுங்கள், வடிகால் மற்றும் பூச்சிகளையும் சரிபாருங்கள்."},
+ok:{en:"No clear disease signs found. Keep scouting once a week and maintain balanced nutrition.",ta:"தெளிவான நோய் அறிகுறி இல்லை. வாரம் ஒருமுறை கண்காணித்து, சமச்சீர் உரமிடுங்கள்."}};
+const LOSS={mild:5,moderate:15,severe:30};
+
+const ML_ANS={
+"Yellow leaves usually mean nitrogen shortage or a fungal or viral problem. Check soil moisture, apply urea as per soil test, and show a leaf to the agriculture officer if spots spread.":"ഇലകൾ മഞ്ഞനിറമാകുന്നത് നൈട്രജൻ കുറവോ ഫംഗസ്/വൈറസ് പ്രശ്നമോ മൂലമായിരിക്കാം. മണ്ണിലെ ഈർപ്പം പരിശോധിക്കുക. മണ്ണ് പരിശോധനയുടെ അടിസ്ഥാനത്തിൽ മാത്രം യൂറിയ നൽകുക. പുള്ളികൾ പടർന്നാൽ ഇല കൃഷി ഓഫീസറെ കാണിക്കുക.",
+"Brown spots can be brown spot disease in paddy or early blight in tomato. Remove affected leaves, avoid wetting leaves late in the day, give balanced nutrients with potash, and use a recommended fungicide at the label dose.":"നെല്ലിൽ തവിട്ട് പുള്ളി രോഗമോ തക്കാളിയിൽ ആദ്യകാല ഇലകരിച്ചിലോ ആയിരിക്കാം. ബാധിച്ച ഇലകൾ നീക്കുക. വൈകുന്നേരം ഇലകൾ നനയ്ക്കുന്നത് ഒഴിവാക്കുക. സമതുലിത വളം നൽകുക. കൃഷി ഓഫീസർ നിർദേശിക്കുന്ന കുമിൾനാശിനി ലേബലിലെ അളവിൽ മാത്രം ഉപയോഗിക്കുക.",
+"Fertilize based on a soil test. For paddy, nitrogen is usually split across planting, tillering and panicle stages. Do not over-apply.":"മണ്ണ് പരിശോധനയുടെ അടിസ്ഥാനത്തിൽ വളം നൽകുക. നെല്ലിൽ നൈട്രജൻ നടീൽ, ചിനപ്പ്, കതിരിടൽ ഘട്ടങ്ങളിലായി വിഭജിച്ച് നൽകാറുണ്ട്. അമിതമായി വളം ഉപയോഗിക്കരുത്.",
+"For sucking pests, start with neem oil (about 5 ml per litre of water), set yellow sticky traps, and spray in the evening.":"നീർ ഊറ്റുന്ന കീടങ്ങൾക്ക് വേപ്പെണ്ണ ഉപയോഗിക്കുന്നതിന് മുമ്പ് പ്രാദേശിക കൃഷി ഓഫീസറുടെ നിർദേശം തേടുക. മഞ്ഞ ഒട്ടുപിടിക്കുന്ന കെണികൾ സ്ഥാപിക്കുക. കീടനാശിനി ഉപയോഗിക്കുമ്പോൾ ലേബൽ നിർദേശങ്ങൾ പാലിക്കുക.",
+"Check the latest forecast on the IMD website or the Mausam app. If heavy rain is expected, delay spraying and fertilizer and keep drainage open.":"IMD വെബ്സൈറ്റിലോ Mausam ആപ്പിലോ പുതിയ കാലാവസ്ഥാ പ്രവചനം പരിശോധിക്കുക. കനത്ത മഴ പ്രതീക്ഷിക്കുന്നുവെങ്കിൽ തളിക്കലും വളപ്രയോഗവും മാറ്റിവെക്കുക; നീർവാർച്ച ഉറപ്പാക്കുക.",
+"Irrigate early morning or evening. Drip irrigation, or alternate wetting and drying for paddy, saves water.":"രാവിലെയോ വൈകുന്നേരമോ ജലസേചനം നടത്തുക. തുള്ളി ജലസേചനവും നെല്ലിലെ മാറിമാറി നനയ്ക്കൽ-ഉണക്കൽ രീതിയും വെള്ളം ലാഭിക്കും.",
+"Ask your agriculture office about PM-KISAN, PMFBY crop insurance and the Tamil Nadu Uzhavan app, and check your eligibility.":"PM-KISAN, PMFBY വിള ഇൻഷുറൻസ്, തമിഴ്നാട് ഉഴവൻ ആപ്പ് എന്നിവയെക്കുറിച്ച് കൃഷി ഓഫീസിൽ അന്വേഷിച്ച് നിങ്ങളുടെ അർഹത ഉറപ്പാക്കുക.",
+"Check current prices on Agmarknet or eNAM before selling, and compare nearby mandis.":"വിള വിൽക്കുന്നതിന് മുമ്പ് Agmarknet അല്ലെങ്കിൽ eNAM-ൽ നിലവിലെ വില പരിശോധിച്ച് സമീപത്തെ വിപണികളുമായി താരതമ്യം ചെയ്യുക.",
+"For spots on leaves, open the Leaf scan tab, choose your crop and add a photo. I will name the likely disease and suggest treatment.":"ഇലയിൽ പുള്ളികൾ ഉണ്ടെങ്കിൽ Leaf Scan തുറന്ന് വിള തിരഞ്ഞെടുക്കുകയും ഫോട്ടോ ചേർക്കുകയും ചെയ്യുക. സാധ്യതയുള്ള രോഗം തിരിച്ചറിയാൻ ഡെമോ ശ്രമിക്കുകയും പൊതുവായ നിർദേശം നൽകുകയും ചെയ്യും.",
+"Wilting can come from too little or too much water, root damage or heat. Check soil moisture, dig a little to look at the roots, and irrigate in the evening.":"വെള്ളക്കുറവ്, അമിതവെള്ളം, വേരിന്റെ കേടുപാട്, ചൂട് എന്നിവ കാരണം ചെടി വാടാം. മണ്ണിലെ ഈർപ്പം പരിശോധിക്കുക; വേരുകൾ പരിശോധിക്കാൻ ശ്രദ്ധയോടെ മണ്ണ് മാറ്റി നോക്കുക; ആവശ്യത്തിന് വൈകുന്നേരം ജലസേചനം നടത്തുക.",
+"Hello! Tell me your crop and the problem you see.":"നമസ്കാരം! നിങ്ങളുടെ വിളയും കാണുന്ന പ്രശ്നവും പറയൂ.",
+"Remove badly affected leaves, keep the field clean, give balanced nutrition with potash, and avoid watering late in the evening. If it spreads, a protectant fungicide such as mancozeb can be used at the label dose. Confirm with your agriculture officer.":"വളരെ ബാധിച്ച ഇലകൾ നീക്കുക, വയൽ വൃത്തിയായി സൂക്ഷിക്കുക, സമതുലിത പോഷണം നൽകുക. വൈകി വൈകുന്നേരം നനയ്ക്കുന്നത് ഒഴിവാക്കുക. രോഗം പടർന്നാൽ കൃഷി ഓഫീസറുടെ നിർദേശപ്രകാരം മാത്രം ലേബലിലെ അളവിൽ കുമിൾനാശിനി ഉപയോഗിക്കുക.",
+"Avoid excess nitrogen, drain stagnant water, and use resistant varieties next season. Ask the agriculture officer for a recommended fungicide such as tricyclazole at the label dose.":"അമിത നൈട്രജൻ ഒഴിവാക്കുക, കെട്ടിക്കിടക്കുന്ന വെള്ളം ഒഴുക്കുക, അടുത്ത സീസണിൽ പ്രതിരോധശേഷിയുള്ള ഇനങ്ങൾ തിരഞ്ഞെടുക്കുക. കുമിൾനാശിനി സംബന്ധിച്ച് കൃഷി ഓഫീസറുടെ നിർദേശം തേടുക.",
+"Remove infected leaves, rotate crops, mulch to stop soil splash, and spray a recommended fungicide such as mancozeb at the label dose.":"രോഗബാധിത ഇലകൾ നീക്കുക, വിളമാറ്റം നടത്തുക, മണ്ണ് ചിതറുന്നത് തടയാൻ മൾച്ച് ഉപയോഗിക്കുക. കൃഷി ഓഫീസർ നിർദേശിക്കുന്ന മരുന്ന് ലേബലിലെ അളവിൽ മാത്രം ഉപയോഗിക്കുക.",
+"Cut and destroy badly spotted leaves, improve drainage and plant spacing, and use a fungicide recommended by the agriculture officer.":"കൂടുതൽ പുള്ളികളുള്ള ഇലകൾ നീക്കി സുരക്ഷിതമായി നശിപ്പിക്കുക. നീർവാർച്ചയും ചെടികൾക്കിടയിലെ അകലവും മെച്ചപ്പെടുത്തുക. കൃഷി ഓഫീസർ നിർദേശിക്കുന്ന കുമിൾനാശിനി മാത്രം ഉപയോഗിക്കുക.",
+"Remove infected leaves, avoid dense planting, spray a recommended fungicide at the label dose, and choose rust-tolerant varieties next season.":"രോഗബാധിത ഇലകൾ നീക്കുക, വളരെ അടുക്കി നടുന്നത് ഒഴിവാക്കുക. കൃഷി ഓഫീസർ നിർദേശിക്കുന്ന മരുന്ന് ലേബലിലെ അളവിൽ മാത്രം ഉപയോഗിക്കുക. അടുത്ത സീസണിൽ തുരുമ്പ് രോഗത്തെ ചെറുക്കുന്ന ഇനങ്ങൾ തിരഞ്ഞെടുക്കുക.",
+"The yellowing is spread across the leaf, which points to nitrogen shortage rather than a spotting disease. Get a soil test, add nitrogen in split doses, and check drainage and pests.":"ഇല മുഴുവൻ മഞ്ഞനിറമാകുന്നത് പുള്ളി രോഗത്തേക്കാൾ നൈട്രജൻ കുറവിനെ സൂചിപ്പിക്കാം. മണ്ണ് പരിശോധന നടത്തുക, നിർദേശപ്രകാരം നൈട്രജൻ വിഭജിച്ച് നൽകുക, നീർവാർച്ചയും കീടങ്ങളും പരിശോധിക്കുക.",
+"No clear disease signs found. Keep scouting once a week and maintain balanced nutrition.":"വ്യക്തമായ രോഗലക്ഷണങ്ങൾ കണ്ടെത്തിയില്ല. ആഴ്ചയിൽ ഒരിക്കൽ വിള പരിശോധിക്കുകയും സമതുലിത പോഷണം നൽകുകയും ചെയ്യുക."
+};
+const TE_ANS={
+"Yellow leaves usually mean nitrogen shortage or a fungal or viral problem. Check soil moisture, apply urea as per soil test, and show a leaf to the agriculture officer if spots spread.":"ఆకులు పసుపు రంగులోకి మారడం నత్రజని లోపం లేదా శిలీంధ్ర/వైరస్ సమస్య వల్ల కావచ్చు. నేల తేమను పరిశీలించండి. నేల పరీక్ష ఆధారంగా మాత్రమే యూరియా వాడండి. మచ్చలు వ్యాపిస్తే ఆకును వ్యవసాయ అధికారికి చూపించండి.",
+"Brown spots can be brown spot disease in paddy or early blight in tomato. Remove affected leaves, avoid wetting leaves late in the day, give balanced nutrients with potash, and use a recommended fungicide at the label dose.":"వరిలో గోధుమ మచ్చ తెగులు లేదా టమాటాలో ఎర్లీ బ్లైట్ కావచ్చు. ప్రభావిత ఆకులను తొలగించండి. సాయంత్రం ఆలస్యంగా ఆకులు తడవకుండా చూడండి. సమతుల్య పోషకాలు ఇవ్వండి. వ్యవసాయ అధికారి సూచించిన శిలీంధ్రనాశినిని లేబుల్ మోతాదులో మాత్రమే వాడండి.",
+"Fertilize based on a soil test. For paddy, nitrogen is usually split across planting, tillering and panicle stages. Do not over-apply.":"నేల పరీక్ష ఆధారంగా ఎరువులు వేయండి. వరికి నత్రజనిని నాట్లు, పిలకలు, కంకి దశల్లో విడతలుగా వేస్తారు. అధికంగా వేయవద్దు.",
+"For sucking pests, start with neem oil (about 5 ml per litre of water), set yellow sticky traps, and spray in the evening.":"రసం పీల్చే పురుగుల కోసం వేప నూనె వాడే ముందు స్థానిక వ్యవసాయ అధికారి సలహా తీసుకోండి. పసుపు అంటుకునే ఉచ్చులు అమర్చండి. పురుగుమందుల లేబుల్ సూచనలు పాటించండి.",
+"Check the latest forecast on the IMD website or the Mausam app. If heavy rain is expected, delay spraying and fertilizer and keep drainage open.":"IMD వెబ్‌సైట్ లేదా Mausam యాప్‌లో తాజా వాతావరణ సూచన చూడండి. భారీ వర్షం ఉంటే మందుల పిచికారీ, ఎరువుల వేయడం వాయిదా వేసి నీటి కాలువలు తెరిచి ఉంచండి.",
+"Irrigate early morning or evening. Drip irrigation, or alternate wetting and drying for paddy, saves water.":"ఉదయం లేదా సాయంత్రం నీరు పెట్టండి. డ్రిప్ ఇరిగేషన్, వరికి ప్రత్యామ్నాయ తడి-ఎండ పద్ధతి నీటిని ఆదా చేస్తాయి.",
+"Ask your agriculture office about PM-KISAN, PMFBY crop insurance and the Tamil Nadu Uzhavan app, and check your eligibility.":"PM-KISAN, PMFBY పంట బీమా, తమిళనాడు ఉజవన్ యాప్ గురించి వ్యవసాయ కార్యాలయంలో అడిగి మీ అర్హతను తెలుసుకోండి.",
+"Check current prices on Agmarknet or eNAM before selling, and compare nearby mandis.":"పంట అమ్మే ముందు Agmarknet లేదా eNAMలో ప్రస్తుత ధరలు చూసి సమీప మార్కెట్లతో పోల్చండి.",
+"For spots on leaves, open the Leaf scan tab, choose your crop and add a photo. I will name the likely disease and suggest treatment.":"ఆకులపై మచ్చలు ఉంటే Leaf Scan తెరిచి పంటను ఎంచుకుని ఫోటో జోడించండి. ఈ డెమో సంభావ్య వ్యాధిని గుర్తించి సాధారణ సూచనలు ఇస్తుంది.",
+"Wilting can come from too little or too much water, root damage or heat. Check soil moisture, dig a little to look at the roots, and irrigate in the evening.":"తక్కువ లేదా అధిక నీరు, వేరు నష్టం లేదా వేడి వల్ల మొక్క వాడిపోవచ్చు. నేల తేమను, వేర్లను జాగ్రత్తగా పరిశీలించి అవసరమైతే సాయంత్రం నీరు పెట్టండి.",
+"Hello! Tell me your crop and the problem you see.":"నమస్కారం! మీ పంట మరియు కనిపిస్తున్న సమస్యను చెప్పండి.",
+"Remove badly affected leaves, keep the field clean, give balanced nutrition with potash, and avoid watering late in the evening. If it spreads, a protectant fungicide such as mancozeb can be used at the label dose. Confirm with your agriculture officer.":"తీవ్రంగా ప్రభావితమైన ఆకులను తొలగించి పొలాన్ని శుభ్రంగా ఉంచండి. సమతుల్య పోషకాలు ఇవ్వండి. వ్యాధి వ్యాపిస్తే వ్యవసాయ అధికారి సలహా మేరకు మాత్రమే లేబుల్ మోతాదులో శిలీంధ్రనాశిని వాడండి.",
+"Avoid excess nitrogen, drain stagnant water, and use resistant varieties next season. Ask the agriculture officer for a recommended fungicide such as tricyclazole at the label dose.":"అధిక నత్రజనిని నివారించండి, నిల్వ నీటిని తొలగించండి, వచ్చే సీజన్‌లో తెగుళ్లను తట్టుకునే రకాలు ఎంచుకోండి. మందుల కోసం వ్యవసాయ అధికారి సలహా తీసుకోండి.",
+"Remove infected leaves, rotate crops, mulch to stop soil splash, and spray a recommended fungicide such as mancozeb at the label dose.":"వ్యాధి సోకిన ఆకులను తొలగించండి, పంట మార్పిడి చేయండి, మట్టి చిందకుండా మల్చింగ్ చేయండి. వ్యవసాయ అధికారి సూచించిన మందును లేబుల్ మోతాదులో మాత్రమే వాడండి.",
+"Cut and destroy badly spotted leaves, improve drainage and plant spacing, and use a fungicide recommended by the agriculture officer.":"ఎక్కువ మచ్చలున్న ఆకులను తొలగించి సురక్షితంగా నాశనం చేయండి. నీటి పారుదల, మొక్కల మధ్య దూరం మెరుగుపరచండి. వ్యవసాయ అధికారి సూచించిన మందునే వాడండి.",
+"Remove infected leaves, avoid dense planting, spray a recommended fungicide at the label dose, and choose rust-tolerant varieties next season.":"వ్యాధి సోకిన ఆకులను తొలగించండి, మొక్కలను దగ్గరగా నాటవద్దు. వ్యవసాయ అధికారి సూచించిన మందును లేబుల్ మోతాదులో మాత్రమే వాడండి. వచ్చే సీజన్‌లో తుప్పు తెగులును తట్టుకునే రకాలు ఎంచుకోండి.",
+"The yellowing is spread across the leaf, which points to nitrogen shortage rather than a spotting disease. Get a soil test, add nitrogen in split doses, and check drainage and pests.":"ఆకు అంతటా పసుపు రంగు ఉండటం మచ్చ తెగులుకంటే నత్రజని లోపాన్ని సూచించవచ్చు. నేల పరీక్ష చేయించి, సూచించిన విధంగా విడతలుగా నత్రజని ఇవ్వండి. నీటి పారుదల, పురుగులు పరిశీలించండి.",
+"No clear disease signs found. Keep scouting once a week and maintain balanced nutrition.":"స్పష్టమైన వ్యాధి లక్షణాలు కనిపించలేదు. వారానికి ఒకసారి పంటను పరిశీలించి సమతుల్య పోషకాలు అందించండి."
+};
+function localizedAnswer(english,tamil){
+  if(LANG==="ta")return tamil;
+  if(LANG==="ml")return ML_ANS[english]||english;
+  if(LANG==="te")return TE_ANS[english]||english;
+  return english;
+}
+let last=null;
+function analyze(){
+  const N=160,x=$("cv").getContext("2d",{willReadFrequently:true}),d=x.getImageData(0,0,N,N).data,cls=new Uint8Array(N*N);
+  let g=0,y=0,b=0,o=0;
+  for(let p=0;p<N*N;p++){
+    const i=p*4,r=d[i]/255,gg=d[i+1]/255,bl=d[i+2]/255,mx=Math.max(r,gg,bl),mn=Math.min(r,gg,bl),dl=mx-mn;
+    if(mx<.12||dl/(mx||1)<.15)continue;
+    let h=mx===r?((gg-bl)/dl)%6:mx===gg?(bl-r)/dl+2:(r-gg)/dl+4;h=(h*60+360)%360;
+    if(h>=70&&h<=170){g++;cls[p]=1}else if(h>=42&&h<70){y++;cls[p]=2}
+    else if(h>=8&&h<42){if(mx<.62){b++;cls[p]=3}else{o++;cls[p]=4}}
+  }
+  const t=g+y+b+o;
+  if(t<150){last=null;$("toChat").style.display="none";$("scanOut").textContent=T("No leaf colour found in this photo. Hold the leaf close so it fills the frame, use daylight and a plain white background, then try again.","இந்த படத்தில் இலையின் நிறம் கிடைக்கவில்லை. இலை படம் முழுவதும் நிரம்பும்படி அருகில், பகல் வெளிச்சத்தில், வெள்ளைப் பின்னணியில் மீண்டும் எடுக்கவும்.");return}
+  function blobs(ok){const seen=new Uint8Array(N*N);let n=0,big=0;
+    for(let p=0;p<N*N;p++){
+      if(seen[p]||!ok(cls[p]))continue;
+      let sz=0;const st=[p];seen[p]=1;
+      while(st.length){const q=st.pop();sz++;const cx=q%N,cy=(q/N)|0;
+        [[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dy])=>{const nx=cx+dx,ny=cy+dy;if(nx<0||ny<0||nx>=N||ny>=N)return;const k=ny*N+nx;if(!seen[k]&&ok(cls[k])){seen[k]=1;st.push(k)}})}
+      if(sz>=5){n++;big=Math.max(big,sz)}
+    }
+    return [n,big]}
+  const [n,big]=blobs(c=>c>=3),[ny,bigY]=blobs(c=>c===2);
+  const G=g/t*100,Y=y/t*100,B=b/t*100,O=o/t*100,aff=Y+B+O,bigF=big/t;
+  const crop=$("sc").value;let name,sci="",grp;
+  if(aff<2.5||(aff<8&&n<3&&ny<5)){name="Healthy leaf";grp="ok"}
+  else if(O>=2&&n>=5&&O>=B*.5){[name,sci,grp]=DIS[crop].rust}
+  else if(B>=2.5&&n>=3){[name,sci,grp]=DIS[crop][(n>=10&&bigF<.15)?"small":"large"]}
+  else if(Y>=3&&ny>=5&&bigY/y<.3){[name,sci,grp]=DIS[crop].small;name+=" (early stage, yellow spots)"}
+  else if(Y>=20){name="Nitrogen deficiency (yellowing)";grp="def"}
+  else{name="Mild stress, no clear disease";grp="ok"}
+  const sev=grp==="ok"?"none":aff<15?"mild":aff<35?"moderate":"severe";
+  const loss=sev==="none"?0:LOSS[sev];
+  last={crop,name,grp,sev,loss};
+  const col=grp==="ok"?"var(--pr)":sev==="severe"?"var(--bad)":"var(--wa)";
+  $("scanOut").innerHTML=`<div class="mu">${T("Result for","முடிவு:")} ${cn(crop)}</div><div class="big" style="color:${col}">${dn(name)}</div>
+  ${sci?`<div class="mu"><i>${sci}</i></div>`:""}
+  <div class="bar"><i style="width:${G}%;background:#4c9a3a"></i><i style="width:${Y}%;background:#d8b800"></i><i style="width:${B}%;background:#8a5a2b"></i><i style="width:${O}%;background:#e0701a"></i></div>
+  <div class="mu">${T("Green","பச்சை")} ${G.toFixed(0)}% · ${T("Yellow","மஞ்சள்")} ${Y.toFixed(0)}% · ${T("Brown","பழுப்பு")} ${B.toFixed(0)}% · ${T("Orange","ஆரஞ்சு")} ${O.toFixed(0)}%</div>
+  <p>${T("Severity","தீவிரம்")}: <b>${tr(sev)}</b>. ${T("Lesions found","புள்ளிகள்")}: <b>${n||ny}</b>. ${T("Affected leaf area","பாதித்த இலைப்பரப்பு")}: <b>${aff.toFixed(0)}%</b>.${loss?`<br>${T("Demo-estimated yield loss (not a verified field prediction) is about","சிகிச்சை செய்யாவிட்டால் எதிர்பார்க்கும் விளைச்சல் இழப்பு சுமார்")} <b>${loss}%</b>.`:""}</p>`;
+  $("toChat").style.display="block";
+}
+$("img").onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const im=new Image();im.onload=()=>{const c=$("cv");c.style.display="block";const m=Math.min(im.width,im.height);c.getContext("2d").drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,160,160);analyze()};im.src=URL.createObjectURL(f);
+};
+$("sc").onchange=()=>{if($("cv").style.display==="block")analyze()};
+function adviceReply(ta){return localizedAnswer(ADV[last.grp].en,ADV[last.grp].ta)}
+$("toChat").onclick=()=>{
+  if(!last)return;
+  document.querySelector('#tabs [data-t="chat"]').click();
+  add("u",T("Scan result: ","ஸ்கேன் முடிவு: ")+cn(last.crop)+" – "+dn(last.name));
+  add("b",localizedAnswer(ADV[last.grp].en,ADV[last.grp].ta),T("Detected: Crop = ","கண்டறிந்தது: பயிர் = ")+cn(last.crop)+T(", Condition = ",", நிலை = ")+dn(last.name));
+  say(localizedAnswer(ADV[last.grp].en,ADV[last.grp].ta));
+};
+
+/* ---- Predictive model: yield estimate, linked to the leaf scan ---- */
+const BASE={paddy:[4.5,1200],tomato:[25,700],banana:[35,1500],maize:[5.5,650],groundnut:[2.2,600]};
+const SOIL={loam:1,clay:.95,sandy:.85,red:.9};
+$("ycalc").onclick=()=>{
+  const c=$("yc").value,[base,opt]=BASE[c],rain=+$("yr").value||0,ac=+$("ya").value||0,sf=SOIL[$("ys").value],ff=+$("yf").value;
+  const rf=Math.max(.5,Math.min(1.05,1.05-Math.abs(rain-opt)/opt*.6));
+  const yph=base*rf*sf*ff;
+  const loss=(last&&last.crop===c)?last.loss:0,adj=yph*(1-loss/100);
+  const perAcre=adj*0.4047*1000,tot=adj*ac*0.4047;
+  $("yout").style.display="block";
+  $("yout").innerHTML=`<div class="mu">${T("Expected yield","மதிப்பிடப்பட்ட விளைச்சல்")}</div>
+  <div class="big">${perAcre.toFixed(0)} kg / ${T("acre","ஏக்கர்")}</div>
+  <div>${adj.toFixed(1)} t/ha · ${T("Total for "+ac+" acres: ",ac+" ஏக்கருக்கு மொத்தம்: ")}<b>${tot.toFixed(2)} ${T("tonnes","டன்")}</b></div>
+  <p class="mu"><b>${T("How it was calculated","எப்படி கணக்கிடப்பட்டது")}</b><br>
+  ${T("Base yield","அடிப்படை விளைச்சல்")} ${base} t/ha<br>
+  × ${T("rainfall factor","மழை காரணி")} ${rf.toFixed(2)} (${T("needs","தேவை")} ${opt} mm, ${T("you entered","நீங்கள் கொடுத்தது")} ${rain} mm)<br>
+  × ${T("soil factor","மண் காரணி")} ${sf} × ${T("fertilizer factor","உரக் காரணி")} ${ff}<br>
+  = ${yph.toFixed(1)} t/ha${loss?`<br>− ${T("disease loss","நோய் இழப்பு")} ${loss}% (${dn(last.name)}, ${tr(last.sev)}) = ${adj.toFixed(1)} t/ha`:""}<br>
+  ${T("1 hectare = 2.47 acres","1 ஹெக்டேர் = 2.47 ஏக்கர்")}</p>
+  ${loss?"":`<p class="mu">${T("Scan a leaf of this crop in Leaf scan to include disease loss.","இந்த பயிரின் இலையை இலை ஸ்கேனில் சோதித்தால் நோய் இழப்பும் சேரும்.")}</p>`}`;
+};
+
+/* ---- Crop recommendation ---- */
+const CR=[
+{n:"Paddy",s:["kharif","rabi"],so:["clay","loam"],w:["high"]},
+{n:"Maize",s:["kharif","rabi"],so:["loam","red"],w:["mid","high"]},
+{n:"Groundnut",s:["kharif","summer"],so:["sandy","red","loam"],w:["low","mid"]},
+{n:"Tomato",s:["rabi","summer"],so:["loam","red"],w:["mid","high"]},
+{n:"Banana",s:["kharif","rabi","summer"],so:["loam","clay"],w:["high"]},
+{n:"Millets: ragi, cumbu",s:["kharif","rabi","summer"],so:["sandy","red","loam"],w:["low","mid"]},
+{n:"Black gram, green gram",s:["kharif","rabi","summer"],so:["loam","clay","red"],w:["low","mid"]}];
+$("ccalc").onclick=()=>{
+  const s=$("cs").value,so=$("cso").value,w=$("cw").value;
+  const r=CR.map(c=>({n:c.n,p:(c.s.includes(s)?1:0)+(c.so.includes(so)?1:0)+(c.w.includes(w)?1:0)})).filter(c=>c.p>=2).sort((a,b)=>b.p-a.p).slice(0,4);
+  $("cout").style.display="block";
+  $("cout").innerHTML=`<b>${T("Suited to your conditions","உங்கள் நிலைமைக்கு ஏற்றவை")}</b><ul>`+r.map(c=>`<li>${tr(c.n)} <span class="mu">${c.p===3?T("best match","மிகப் பொருத்தம்"):T("good match","நல்ல பொருத்தம்")}</span></li>`).join("")+`</ul><p class="mu">${T("Rotating with pulses (black gram, green gram) improves soil nitrogen.","பயறு வகைகளுடன் (உளுந்து, பாசிப்பயறு) சுழற்சி செய்தால் மண்ணின் நைட்ரஜன் மேம்படும்.")}</p>`;
+};
+
+/* ---- Language: Tamil / English / Malayalam / Telugu ---- */
+const TR={"Uzhavan Thunai": "உழவன் துணை", "Scan a leaf, name the disease, get advice, and see the yield at stake.": "இலையை ஸ்கேன் செய்யுங்கள், நோயின் பெயரை அறியுங்கள், ஆலோசனை பெறுங்கள், விளைச்சலைக் கணியுங்கள்.", "SDG 2 · Zero Hunger": "நிலையான வளர்ச்சி இலக்கு 2 · பசியில்லா நிலை", "Ask": "கேளுங்கள்", "Leaf scan": "இலை ஸ்கேன்", "Yield": "விளைச்சல்", "Crop pick": "பயிர் தேர்வு", "Tap and speak": "பேச தொடுங்கள்", "Speak replies": "பதிலை குரலில் சொல்", "Send": "அனுப்பு", "Or type your question": "அல்லது கேள்வியைத் தட்டச்சு செய்யுங்கள்", "Which crop is this leaf from?": "இந்த இலை எந்த பயிருடையது?", "Take or choose a photo of one leaf": "ஒரு இலையின் புகைப்படத்தை எடுக்கவும் அல்லது தேர்வு செய்யவும்", "Use a close photo with the leaf filling the frame, ideally on a plain light background.": "இலை படம் முழுவதும் நிரம்பும்படி அருகில் எடுக்கவும்; வெளிர் நிற சமதளப் பின்னணி நல்லது.", "Get treatment advice in chat": "சிகிச்சை ஆலோசனையை சாட்டில் பெறு", "Paddy": "நெல்", "Tomato": "தக்காளி", "Banana": "வாழை", "Maize": "மக்காச்சோளம்", "Groundnut": "நிலக்கடலை", "Crop": "பயிர்", "Soil": "மண்", "Rainfall in the season (mm)": "பருவ மழை அளவு (மிமீ)", "Fertilizer use": "உரப் பயன்பாடு", "Area (acres)": "பரப்பு (ஏக்கர்)", "Predict yield": "விளைச்சலைக் கணி", "Loamy": "வண்டல் கலந்த மண்", "Clay": "களிமண்", "Sandy": "மணல் மண்", "Red soil": "செம்மண்", "Low": "குறைவு", "Balanced": "சமச்சீர்", "High, as per soil test": "அதிகம் (மண் பரிசோதனைப்படி)", "Season": "பருவம்", "Water available": "கிடைக்கும் நீர்", "Suggest crops": "பயிர்களைப் பரிந்துரை", "Kharif (Jun to Oct)": "காரீப் (ஜூன் – அக்டோபர்)", "Rabi (Nov to Feb)": "ரபி (நவம்பர் – பிப்ரவரி)", "Summer (Mar to May)": "கோடை (மார்ச் – மே)", "High (canal or borewell)": "அதிகம் (கால்வாய் அல்லது ஆழ்துளை)", "Medium": "நடுத்தரம்", "Low (rain only)": "குறைவு (மழை மட்டும்)", "Advice is general guidance for learning and demo use. Confirm doses and treatments with your local agriculture officer. No payments or personal money data are handled.": "இந்த ஆலோசனைகள் கற்றல் மற்றும் டெமோ பயன்பாட்டுக்கான பொது வழிகாட்டல். மருந்து அளவு, சிகிச்சையை உள்ளூர் வேளாண் அலுவலரிடம் உறுதிசெய்யுங்கள். பணம் அல்லது தனிப்பட்ட நிதி விவரங்கள் கையாளப்படுவதில்லை.", "Brown spot": "பழுப்புப்புள்ளி நோய்", "Leaf blast": "இலை குலைநோய்", "Septoria leaf spot": "செப்டோரியா இலைப்புள்ளி", "Early blight": "ஆரம்பநிலை இலைக்கருகல்", "Sigatoka leaf spot": "சிகடோகா இலைப்புள்ளி", "Southern leaf blight": "தெற்கு இலைக்கருகல்", "Northern leaf blight": "வடக்கு இலைக்கருகல்", "Common rust": "பொதுவான துரு நோய்", "Tikka leaf spot": "டிக்கா இலைப்புள்ளி", "Groundnut rust": "நிலக்கடலை துரு நோய்", "Healthy leaf": "ஆரோக்கியமான இலை", "Nitrogen deficiency (yellowing)": "நைட்ரஜன் குறைபாடு (மஞ்சளாதல்)", "Mild stress, no clear disease": "லேசான அழுத்தம், தெளிவான நோய் இல்லை", "none": "இல்லை", "mild": "லேசான", "moderate": "மிதமான", "severe": "கடுமையான"};
+const ML={
+"Detected: ":"കണ്ടെത്തിയത്: ","Detected: Crop = ":"കണ്ടെത്തിയത്: വിള = ",", Condition = ":", അവസ്ഥ = ","Crop = ":"വിള = ","Symptom = ":"ലക്ഷണം = ","Result for":"ഫലം:","Severity":"തീവ്രത","Lesions found":"കണ്ടെത്തിയ പുള്ളികൾ","Affected leaf area":"ബാധിച്ച ഇലയുടെ വിസ്തീർണം","Green":"പച്ച","Yellow":"മഞ്ഞ","Brown":"തവിട്ട്","Orange":"ഓറഞ്ച്","acre":"ഏക്കർ","tonnes":"ടൺ","Expected yield":"പ്രതീക്ഷിക്കുന്ന വിളവ്","Total for ":"ആകെ: ","How it was calculated":"എങ്ങനെ കണക്കാക്കി","Base yield":"അടിസ്ഥാന വിളവ്","rainfall factor":"മഴ ഘടകം","soil factor":"മണ്ണിന്റെ ഘടകം","fertilizer factor":"വളത്തിന്റെ ഘടകം","disease loss":"രോഗം മൂലമുള്ള നഷ്ടം","Listening… speak now":"കേൾക്കുന്നു… സംസാരിക്കുക","Voice input is not available in this browser. Open in Chrome, or type.":"ഈ ബ്രൗസറിൽ ശബ്ദ ഇൻപുട്ട് ലഭ്യമല്ല. Chrome തുറക്കുക അല്ലെങ്കിൽ ടൈപ്പ് ചെയ്യുക.",
+"Uzhavan Thunai":"ഉഴവൻ തുണൈ","Scan a leaf, name the disease, get advice, and see the yield at stake.":"ഇല സ്കാൻ ചെയ്ത് രോഗം തിരിച്ചറിയുക, ഉപദേശം നേടുക, വിളവിനെ ബാധിക്കുന്ന നഷ്ടം കാണുക.",
+"SDG 2 · Zero Hunger":"SDG 2 · വിശപ്പില്ലാത്ത ലോകം","Ask":"ചോദിക്കുക","Leaf scan":"ഇല സ്കാൻ","Yield":"വിളവ്","Crop pick":"വിള തിരഞ്ഞെടുക്കുക",
+"Tap and speak":"സംസാരിക്കാൻ തൊടുക","Speak replies":"മറുപടി ശബ്ദമായി കേൾക്കുക","Send":"അയയ്ക്കുക","Or type your question":"അല്ലെങ്കിൽ ചോദ്യം ടൈപ്പ് ചെയ്യുക",
+"Which crop is this leaf from?":"ഈ ഇല ഏത് വിളയുടേതാണ്?","Take or choose a photo of one leaf":"ഒരു ഇലയുടെ ഫോട്ടോ എടുക്കുക അല്ലെങ്കിൽ തിരഞ്ഞെടുക്കുക",
+"Use a close photo with the leaf filling the frame, ideally on a plain light background.":"ഇല മുഴുവൻ ഫ്രെയിമിൽ വരുന്നതുപോലെ അടുത്ത്, വെളിച്ചമുള്ള ലളിതമായ പശ്ചാത്തലത്തിൽ ഫോട്ടോ എടുക്കുക.",
+"Get treatment advice in chat":"ചാറ്റിൽ ചികിത്സാ ഉപദേശം നേടുക","Paddy":"നെല്ല്","Tomato":"തക്കാളി","Banana":"വാഴ","Maize":"ചോളം","Groundnut":"നിലക്കടല",
+"Crop":"വിള","Soil":"മണ്ണ്","Rainfall in the season (mm)":"സീസണിലെ മഴ (മില്ലിമീറ്റർ)","Fertilizer use":"വളപ്രയോഗം","Area (acres)":"വിസ്തീർണം (ഏക്കർ)","Predict yield":"വിളവ് കണക്കാക്കുക",
+"Loamy":"ലോമി മണ്ണ്","Clay":"കളിമണ്ണ്","Sandy":"മണൽമണ്ണ്","Red soil":"ചുവന്ന മണ്ണ്","Low":"കുറവ്","Balanced":"സമതുലിതം","High, as per soil test":"മണ്ണ് പരിശോധന അനുസരിച്ച് കൂടുതൽ",
+"Season":"സീസൺ","Water available":"ലഭ്യമായ വെള്ളം","Suggest crops":"വിളകൾ നിർദ്ദേശിക്കുക","Kharif (Jun to Oct)":"ഖരീഫ് (ജൂൺ മുതൽ ഒക്ടോബർ)","Rabi (Nov to Feb)":"റബി (നവംബർ മുതൽ ഫെബ്രുവരി)","Summer (Mar to May)":"വേനൽ (മാർച്ച് മുതൽ മേയ്)",
+"High (canal or borewell)":"കൂടുതൽ (കനാൽ അല്ലെങ്കിൽ കുഴൽക്കിണർ)","Medium":"ഇടത്തരം","Low (rain only)":"കുറവ് (മഴ മാത്രം)",
+"Advice is general guidance for learning and demo use. Confirm doses and treatments with your local agriculture officer. No payments or personal money data are handled.":"ഈ ഉപദേശം പഠനത്തിനും ഡെമോയ്ക്കുമുള്ള പൊതുവായ മാർഗ്ഗനിർദ്ദേശമാണ്. മരുന്നിന്റെ അളവും ചികിത്സയും കൃഷി ഓഫീസറോട് ഉറപ്പാക്കുക. പണമിടപാടുകളോ വ്യക്തിഗത സാമ്പത്തിക വിവരങ്ങളോ കൈകാര്യം ചെയ്യുന്നില്ല.",
+"Brown spot":"തവിട്ട് പുള്ളി രോഗം","Leaf blast":"ഇല ബ്ലാസ്റ്റ് രോഗം","Septoria leaf spot":"സെപ്റ്റോറിയ ഇലപ്പുള്ളി","Early blight":"ആദ്യകാല ഇലകരിച്ചിൽ","Sigatoka leaf spot":"സിഗറ്റോക ഇലപ്പുള്ളി","Southern leaf blight":"തെക്കൻ ഇലകരിച്ചിൽ","Northern leaf blight":"വടക്കൻ ഇലകരിച്ചിൽ","Common rust":"സാധാരണ തുരുമ്പ് രോഗം","Tikka leaf spot":"ടിക്ക ഇലപ്പുള്ളി","Groundnut rust":"നിലക്കടല തുരുമ്പ് രോഗം","Healthy leaf":"ആരോഗ്യമുള്ള ഇല","Nitrogen deficiency (yellowing)":"നൈട്രജൻ കുറവ് (മഞ്ഞനിറം)","Mild stress, no clear disease":"ലഘുവായ സമ്മർദ്ദം; വ്യക്തമായ രോഗമില്ല","none":"ഇല്ല","mild":"ലഘുവായത്","moderate":"മിതമായത്","severe":"ഗുരുതരം"
+};
+const TE={
+"Detected: ":"గుర్తించినది: ","Detected: Crop = ":"గుర్తించినది: పంట = ",", Condition = ":", పరిస్థితి = ","Crop = ":"పంట = ","Symptom = ":"లక్షణం = ","Result for":"ఫలితం:","Severity":"తీవ్రత","Lesions found":"గుర్తించిన మచ్చలు","Affected leaf area":"ప్రభావిత ఆకు విస్తీర్ణం","Green":"ఆకుపచ్చ","Yellow":"పసుపు","Brown":"గోధుమ","Orange":"నారింజ","acre":"ఎకరం","tonnes":"టన్నులు","Expected yield":"అంచనా దిగుబడి","How it was calculated":"ఎలా లెక్కించారు","Base yield":"ప్రాథమిక దిగుబడి","rainfall factor":"వర్షపాతం గుణకం","soil factor":"నేల గుణకం","fertilizer factor":"ఎరువు గుణకం","disease loss":"వ్యాధి వల్ల నష్టం","Listening… speak now":"వింటున్నాను… మాట్లాడండి","Voice input is not available in this browser. Open in Chrome, or type.":"ఈ బ్రౌజర్‌లో వాయిస్ ఇన్‌పుట్ అందుబాటులో లేదు. Chrome తెరవండి లేదా టైప్ చేయండి.",
+"Uzhavan Thunai":"ఉజవన్ తునై","Scan a leaf, name the disease, get advice, and see the yield at stake.":"ఆకును స్కాన్ చేసి వ్యాధిని గుర్తించండి, సలహా పొందండి, దిగుబడిపై ప్రభావాన్ని చూడండి.",
+"SDG 2 · Zero Hunger":"SDG 2 · ఆకలి లేని ప్రపంచం","Ask":"అడగండి","Leaf scan":"ఆకు స్కాన్","Yield":"దిగుబడి","Crop pick":"పంట ఎంపిక",
+"Tap and speak":"మాట్లాడటానికి నొక్కండి","Speak replies":"సమాధానాలను వాయిస్‌లో వినండి","Send":"పంపండి","Or type your question":"లేదా మీ ప్రశ్నను టైప్ చేయండి",
+"Which crop is this leaf from?":"ఈ ఆకు ఏ పంటకు చెందినది?","Take or choose a photo of one leaf":"ఒక ఆకు ఫోటో తీయండి లేదా ఎంచుకోండి",
+"Use a close photo with the leaf filling the frame, ideally on a plain light background.":"ఆకు మొత్తం ఫ్రేమ్‌లో కనిపించేలా దగ్గరగా, మంచి వెలుతురు మరియు లేత నేపథ్యంతో ఫోటో తీయండి.",
+"Get treatment advice in chat":"చాట్‌లో చికిత్స సలహా పొందండి","Paddy":"వరి","Tomato":"టమాటా","Banana":"అరటి","Maize":"మొక్కజొన్న","Groundnut":"వేరుశెనగ",
+"Crop":"పంట","Soil":"నేల","Rainfall in the season (mm)":"సీజన్‌లో వర్షపాతం (మి.మీ.)","Fertilizer use":"ఎరువుల వినియోగం","Area (acres)":"విస్తీర్ణం (ఎకరాలు)","Predict yield":"దిగుబడిని అంచనా వేయండి",
+"Loamy":"లోమీ నేల","Clay":"బంకమట్టి","Sandy":"ఇసుక నేల","Red soil":"ఎర్ర నేల","Low":"తక్కువ","Balanced":"సమతుల్య","High, as per soil test":"నేల పరీక్ష ప్రకారం ఎక్కువ",
+"Season":"సీజన్","Water available":"అందుబాటులో ఉన్న నీరు","Suggest crops":"పంటలను సూచించండి","Kharif (Jun to Oct)":"ఖరీఫ్ (జూన్–అక్టోబర్)","Rabi (Nov to Feb)":"రబీ (నవంబర్–ఫిబ్రవరి)","Summer (Mar to May)":"వేసవి (మార్చి–మే)",
+"High (canal or borewell)":"ఎక్కువ (కాలువ లేదా బోర్‌వెల్)","Medium":"మధ్యస్థం","Low (rain only)":"తక్కువ (వర్షం మాత్రమే)",
+"Advice is general guidance for learning and demo use. Confirm doses and treatments with your local agriculture officer. No payments or personal money data are handled.":"ఈ సలహాలు అభ్యాసం మరియు డెమో కోసం మాత్రమే. మందుల మోతాదు, చికిత్సను స్థానిక వ్యవసాయ అధికారితో నిర్ధారించండి. చెల్లింపులు లేదా వ్యక్తిగత ఆర్థిక సమాచారం నిర్వహించబడదు.",
+"Brown spot":"గోధుమ మచ్చ తెగులు","Leaf blast":"ఆకు అగ్గి తెగులు","Septoria leaf spot":"సెప్టోరియా ఆకు మచ్చ","Early blight":"ఎర్లీ బ్లైట్","Sigatoka leaf spot":"సిగటోకా ఆకు మచ్చ","Southern leaf blight":"దక్షిణ ఆకు ఎండు తెగులు","Northern leaf blight":"ఉత్తర ఆకు ఎండు తెగులు","Common rust":"సాధారణ తుప్పు తెగులు","Tikka leaf spot":"టిక్కా ఆకు మచ్చ","Groundnut rust":"వేరుశెనగ తుప్పు తెగులు","Healthy leaf":"ఆరోగ్యకరమైన ఆకు","Nitrogen deficiency (yellowing)":"నత్రజని లోపం (పసుపు రంగు)","Mild stress, no clear disease":"స్వల్ప ఒత్తిడి; స్పష్టమైన వ్యాధి లేదు","none":"లేదు","mild":"స్వల్పం","moderate":"మధ్యస్థం","severe":"తీవ్రమైనది"
+};
+const LANGMAP={ta:TR,en:{},ml:ML,te:TE};
+const LANGNAMES={ta:"தமிழ்",en:"English",ml:"മലയാളം",te:"తెలుగు"};
+let LANG="ta";
+const L=()=>LANG==="ta";
+const T=(e,t)=>LANG==="ta"?(t||e):(LANG==="ml"?(ML[e]||e):(LANG==="te"?(TE[e]||e):e));
+const tr=x=>(LANG==="ta"?(TR[x]||x):(LANG==="ml"?(ML[x]||x):(LANG==="te"?(TE[x]||x):x)));
+const cn=c=>tr(c.charAt(0).toUpperCase()+c.slice(1));
+function dn(n){const e=" (early stage, yellow spots)";return n.endsWith(e)?tr(n.slice(0,-e.length))+" "+(LANG==="ta"?"(ஆரம்பநிலை, மஞ்சள் புள்ளிகள்)":LANG==="ml"?"(ആദ്യഘട്ടം, മഞ്ഞ പുള്ളികൾ)":LANG==="te"?"(ప్రారంభ దశ, పసుపు మచ్చలు)":e.trim()):tr(n)}
+function langDict(){return LANGMAP[LANG]||{}}
+function setLang(l){
+  LANG=["ta","en","ml","te"].includes(l)?l:"ta";
+  document.documentElement.lang=LANG;
+  document.title=LANG==="ta"?"உழவன் துணை – AI ஸ்மார்ட் வேளாண் உதவியாளர்":LANG==="ml"?"ഉഴവൻ തുണൈ – AI സ്മാർട്ട് കൃഷി സഹായി":LANG==="te"?"ఉజవన్ తునై – AI స్మార్ట్ వ్యవసాయ సహాయకుడు":"Uzhavan Thunai – AI Smart Agriculture Assistant";
+  document.querySelectorAll("#lang button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.l===LANG)));
+  const dict=langDict();
+  const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let n;
+  while(n=w.nextNode()){
+    if(n.parentNode.closest("script,style,#log"))continue;
+    const raw=n.nodeValue,tx=raw.trim();if(!tx)continue;
+    if(n.__en===undefined)n.__en=tx;
+    const translated=LANG==="ta"?(TR[n.__en]||n.__en):(dict[n.__en]||n.__en);
+    n.nodeValue=raw.replace(tx,translated);
+  }
+  document.querySelectorAll("[placeholder]").forEach(e=>{if(!e.dataset.en)e.dataset.en=e.placeholder;e.placeholder=(LANG==="ta"?(TR[e.dataset.en]||e.dataset.en):(dict[e.dataset.en]||e.dataset.en))});
+  $("log").innerHTML="";
+  const hello={ta:"வணக்கம்! பயிர், பூச்சி, உரம், நீர் அல்லது திட்டங்கள் பற்றி கேளுங்கள். பேச மைக்கைத் தொடுங்கள்.",en:"Hello! Ask me about crops, pests, fertilizer, water or schemes. Tap the microphone to speak.",ml:"നമസ്കാരം! വിളകൾ, കീടങ്ങൾ, വളം, വെള്ളം, പദ്ധതികൾ എന്നിവയെക്കുറിച്ച് ചോദിക്കൂ. സംസാരിക്കാൻ മൈക്ക് തൊടുക.",te:"నమస్కారం! పంటలు, పురుగులు, ఎరువులు, నీరు లేదా పథకాల గురించి అడగండి. మాట్లాడటానికి మైక్ నొక్కండి."};
+  add("b",hello[LANG]);
+  chips();micNote();
+  if($("cv").style.display==="block")analyze();
+  if($("yout").style.display==="block")$("ycalc").onclick();
+  if($("cout").style.display==="block")$("ccalc").onclick();
+}
+document.querySelectorAll("#lang button").forEach(b=>b.onclick=()=>setLang(b.dataset.l));
+setLang("ta");
+</script>
+</body>
+</html>
